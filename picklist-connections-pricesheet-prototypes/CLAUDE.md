@@ -11,6 +11,8 @@ copied in.
 npm install
 npm run dev        # API :5181 (Express + PGlite) and web :5180 (Vite + React)
 npm run reseed     # wipe ./data/pg and seed again (stop dev first)
+npm test           # behaviour tests for shared/compat.ts + shared/views.ts
+npm run handoff    # rebuild HANDOFF.md (portable single-file export)
 ```
 
 No Postgres install is needed. **PGlite** is Postgres compiled to WebAssembly and
@@ -68,6 +70,16 @@ list of dependencies.
 - Sublists: does any parent unlock the child (current rule), or must all of them?
   Is a sublist placed right after its parent in the chain, or does it have its own
   position?
+
+## Portable export
+
+`HANDOFF.md` is one file to attach to another session or take into the corporate
+project. It holds the domain, rules, schema, UX spec per prototype, integration
+checklist and open questions, with the source of `schema.sql`, `types.ts`,
+`compat.ts`, `views.ts` and the tests pasted in. It is **generated**: edit
+`docs/handoff.template.md` and rerun `npm run handoff`. All logic that should
+port lives in `shared/` as pure functions (no React, DOM or fetch); the React
+components only render what `views.ts` derives.
 
 ## Prototypes (all share one draft selection, kept in localStorage)
 

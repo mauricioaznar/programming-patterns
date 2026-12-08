@@ -1,7 +1,7 @@
 // Prototype 1 — traversal. Lists as columns. Hover/click a value to see what connects
 // to it (blue, left) and what it connects to (green, right). Picked values filter the rest.
 import { useMemo, useState } from 'react';
-import { reach } from '../../../shared/compat.ts';
+import { lockedChildren, neighbours } from '../../../shared/views.ts';
 import { useNames, useStore } from '../store.tsx';
 import { Chain } from '../components/Chain.tsx';
 import { SavePanel } from '../components/SavePanel.tsx';
@@ -19,12 +19,10 @@ export function Explorer() {
   const [query, setQuery] = useState('');
   const focus = hover ?? pinned;
 
-  const { inc, out } = useMemo(() => {
-    if (focus === null) return { inc: new Set<number>(), out: new Set<number>() };
-    return deep
-      ? { inc: reach(ix, focus, 'inc'), out: reach(ix, focus, 'out') }
-      : { inc: ix.inc.get(focus)!, out: ix.out.get(focus)! };
-  }, [ix, focus, deep]);
+  const { inc, out } = useMemo(
+    () => (focus === null ? { inc: new Set<number>(), out: new Set<number>() } : neighbours(ix, focus, deep)),
+    [ix, focus, deep],
+  );
 
   const q = query.trim().toLowerCase();
   const click = (v: number) => {
@@ -55,8 +53,8 @@ export function Explorer() {
                     <div className="sub-of small">↳ unlocked by {ix.parents.get(l.id)!.map(list).join(' / ')}</div>
                   )}
                   <div className="muted small">{picked ? label(picked) : '—'}</div>
-                  {ix.children.get(l.id)!.some((c) => !visible.has(c)) && (
-                    <div className="unlocks small" title="pick any value here to show these lists">🔒 pick to unlock {ix.children.get(l.id)!.filter((c) => !visible.has(c)).map(list).join(', ')}</div>
+                  {lockedChildren(ix, draft.picks, l.id).length > 0 && (
+                    <div className="unlocks small" title="pick any value here to show these lists">🔒 pick to unlock {lockedChildren(ix, draft.picks, l.id).map(list).join(', ')}</div>
                   )}
                 </header>
                 {vals.map((v) => {

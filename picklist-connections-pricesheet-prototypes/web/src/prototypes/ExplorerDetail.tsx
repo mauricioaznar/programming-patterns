@@ -1,23 +1,17 @@
 // Side panel: the focused value's incoming and outgoing connections, grouped by list.
 import { useNames, useStore } from '../store.tsx';
+import { groupByList } from '../../../shared/views.ts';
 
 interface Props { focus: number | null; onFocus: (v: number) => void; onPick: (v: number) => void }
 
 export function FocusDetail({ focus, onFocus, onPick }: Props) {
   const { ix, draft } = useStore();
-  const { label, listOfValue } = useNames();
+  const { label, listOfValue, list } = useNames();
   if (focus === null) {
     return <p className="muted">Hover a value to trace it. Click to pick it and keep it in focus.</p>;
   }
 
-  const group = (ids: Set<number>) => {
-    const byList = new Map<string, number[]>();
-    for (const id of ids) {
-      const name = listOfValue(id);
-      byList.set(name, [...(byList.get(name) ?? []), id]);
-    }
-    return [...byList.entries()];
-  };
+  const group = (ids: Set<number>) => groupByList(ix, ids).map(([l, vs]) => [list(l), vs] as const);
   const picked = new Set(Object.values(draft.picks));
   const section = (title: string, ids: Set<number>, cls: string) => (
     <div className={`fd-sec ${cls}`}>

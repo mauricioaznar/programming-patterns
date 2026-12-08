@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api.ts';
 import { breaks, chain } from '../../../shared/compat.ts';
+import { draftFromSheet } from '../../../shared/views.ts';
 import { useNames, useStore } from '../store.tsx';
 import type { Pricesheet } from '../../../shared/types.ts';
 
@@ -17,10 +18,7 @@ export function Sheets() {
   useEffect(() => void load(), []);
 
   const open = (s: Pricesheet) => {
-    setDraft({
-      picks: Object.fromEntries(s.selections.map((x) => [x.attributeDefinitionId, x.picklistValueId])),
-      buckets: Object.fromEntries(s.selections.map((x) => [x.attributeDefinitionId, x.bucket])),
-    });
+    setDraft(draftFromSheet(ix, s));
     nav(`/${to}`);
   };
   const remove = async (s: Pricesheet) => {

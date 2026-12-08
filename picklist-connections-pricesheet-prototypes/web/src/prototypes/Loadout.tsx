@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { useNames, useStore } from '../store.tsx';
 import { SavePanel } from '../components/SavePanel.tsx';
 import { Chain } from '../components/Chain.tsx';
+import { depth as depthOf, openCount as countOpen, rarityByList, valuesOfList } from '../../../shared/views.ts';
 import './loadout.css';
 
 // Flavour per list name; unknown lists fall back to the plain name.
@@ -18,7 +19,6 @@ const SLOTS: Record<string, { title: string; glyph: string }> = {
   Delivery: { title: 'Mount', glyph: '🐎' },
 };
 const slotOf = (name: string) => SLOTS[name] ?? { title: name, glyph: '◆' };
-const RARITY = ['common', 'uncommon', 'rare', 'epic', 'legendary'] as const;
 
 const RPG_TEXT = {
   price: '⚔ Core stats (set the price)', nonPrice: '🎭 Traits (flavour only)',
@@ -31,31 +31,15 @@ export function Loadout() {
   const [slot, setSlot] = useState(ix.graph.lists[0].id);
   const [inspect, setInspect] = useState<number | null>(null);
 
-  const rarity = useMemo(() => {
-    // Ranked within each list: the least-connected 10% are legendary, then 20% epic, …
-    const r = new Map<number, (typeof RARITY)[number]>();
-    const deg = (id: number) => ix.inc.get(id)!.size + ix.out.get(id)!.size;
-    for (const l of ix.graph.lists) {
-      const vs = ix.graph.values.filter((v) => v.attributeDefinitionId === l.id).sort((a, b) => deg(a.id) - deg(b.id));
-      vs.forEach((v, i) => {
-        const q = i / vs.length;
-        r.set(v.id, RARITY[q < 0.1 ? 4 : q < 0.3 ? 3 : q < 0.55 ? 2 : q < 0.8 ? 1 : 0]);
-      });
-    }
-    return r;
-  }, [ix]);
-
-  const valuesOf = (listId: number) => ix.graph.values.filter((v) => v.attributeDefinitionId === listId);
-  const openCount = (listId: number) => valuesOf(listId).filter((v) => fits(v.id).ok).length;
+  const rarity = useMemo(() => rarityByList(ix), [ix]);
+  const valuesOf = (listId: number) => valuesOfList(ix, listId);
+  const openCount = (listId: number) => countOpen(ix, selected, listId);
+  const depth = (listId: number) => depthOf(ix, listId);
   const level = selected.length;
   const cur = ix.graph.lists.find((l) => l.id === slot)!;
   const curSlot = slotOf(cur.name);
   const sealed = !visible.has(slot); // a sublist whose parent slot is empty
   const unlockers = (listId: number) => ix.parents.get(listId)!.map(list).join(' or ');
-  const depth = (listId: number): number => {
-    const ps = ix.parents.get(listId)!;
-    return ps.length ? 1 + depth(ps[0]) : 0;
-  };
   const shown = inspect ?? draft.picks[slot] ?? null;
 
   return (

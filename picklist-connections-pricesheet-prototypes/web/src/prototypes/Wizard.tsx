@@ -1,7 +1,7 @@
 // Prototype 3 — wizard. One list per step; only values that still fit are offered.
 // Each option shows how many later-step options it keeps open (a look-ahead).
 import { useState } from 'react';
-import { fit, prune, visibleLists } from '../../../shared/compat.ts';
+import { lookAhead as countAhead, nextStep, resolveStep, unpickList as unpick, wizardSteps } from '../../../shared/views.ts';
 import { useNames, useStore } from '../store.tsx';
 import { Chain } from '../components/Chain.tsx';
 import { SavePanel } from '../components/SavePanel.tsx';
@@ -13,36 +13,19 @@ export function Wizard() {
   // Steps are the lists shown right now: a sublist step appears right after its parent
   // once that parent has a pick. Track the current step by list id so steps can come
   // and go without the cursor jumping.
-  const lists = ix.graph.lists.filter((l) => visible.has(l.id));
+  const lists = wizardSteps(ix, draft.picks);
   const [stepId, setStepId] = useState<number | 'review'>(lists[0].id);
   const [showBlocked, setShowBlocked] = useState(false);
-  const firstAfter = (sortOrder: number, shown: Set<number>) =>
-    ix.graph.lists.find((l) => l.sortOrder > sortOrder && shown.has(l.id))?.id ?? 'review';
-  const curId = stepId === 'review' || visible.has(stepId)
-    ? stepId
-    : firstAfter(ix.listOrder.get(stepId)!, visible); // its parent was unpicked: move on
+  const curId = resolveStep(ix, draft.picks, stepId); // moves on if its parent was unpicked
   const review = curId === 'review';
   const step = review ? lists.length : lists.findIndex((l) => l.id === curId);
   const list = lists[step];
   const setStep = (i: number) => setStepId(i >= lists.length ? 'review' : lists[i].id);
   const skip = () => {
-    const picks = { ...draft.picks };
-    delete picks[list.id];
     unpickList(list.id);
-    setStepId(firstAfter(list.sortOrder, visibleLists(ix, prune(ix, picks))));
+    setStepId(nextStep(ix, unpick(ix, draft, list.id).picks, list.sortOrder));
   };
-
-  /** How many values in later lists would still fit if `candidate` were picked
-   *  (counting the sublists that picking it would unlock). */
-  const lookAhead = (candidate: number) => {
-    const others = selected.filter((v) => ix.value.get(v)!.attributeDefinitionId !== list.id);
-    const sel = [...others, candidate];
-    const shown = visibleLists(ix, { ...draft.picks, [list.id]: candidate });
-    return ix.graph.lists
-      .filter((l) => l.sortOrder > list.sortOrder && shown.has(l.id) && !draft.picks[l.id])
-      .reduce((n, l) => n + ix.graph.values.filter(
-        (v) => v.attributeDefinitionId === l.id && fit(ix, sel, v.id).ok).length, 0);
-  };
+  const lookAhead = (candidate: number) => countAhead(ix, draft, list.id, candidate);
   const unlocks = ix.children.get(list?.id ?? -1) ?? [];
 
   const options = review ? [] : ix.graph.values.filter((v) => v.attributeDefinitionId === list.id);

@@ -4,11 +4,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { api } from './api.ts';
 import { breaks, fit, indexGraph, prune, visibleLists, type GraphIndex } from '../../shared/compat.ts';
 import type { Bucket } from '../../shared/types.ts';
+import * as views from '../../shared/views.ts';
+import { EMPTY_DRAFT as EMPTY, type Draft } from '../../shared/views.ts';
 
-export interface Draft {
-  picks: Record<number, number>; // listId -> valueId
-  buckets: Record<number, Bucket>; // listId -> bucket
-}
+export type { Draft };
 
 interface Store {
   ix: GraphIndex;
@@ -26,7 +25,6 @@ interface Store {
 }
 
 const Ctx = createContext<Store | null>(null);
-const EMPTY: Draft = { picks: {}, buckets: {} };
 const KEY = 'picklist-prototypes.draft';
 
 // The draft survives reloads (per browser). Storage can be blocked, so never let it throw.
@@ -68,25 +66,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const store = useMemo<Store | null>(() => {
     if (!ix) return null;
-    const listOf = (v: number) => ix.value.get(v)!.attributeDefinitionId;
     return {
       ix, draft, selected, reload,
       setDraft: (d) => setDraft({ ...d, picks: prune(ix, d.picks) }),
-      toggle: (v) =>
-        setDraft((d) => {
-          const l = listOf(v);
-          const picks = { ...d.picks };
-          if (picks[l] === v) delete picks[l];
-          else picks[l] = v;
-          return { picks: prune(ix, picks), buckets: { ...d.buckets, [l]: d.buckets[l] ?? 'price' } };
-        }),
-      unpickList: (l) =>
-        setDraft((d) => {
-          const picks = { ...d.picks };
-          delete picks[l];
-          return { ...d, picks: prune(ix, picks) };
-        }),
-      setBucket: (l, b) => setDraft((d) => ({ ...d, buckets: { ...d.buckets, [l]: b } })),
+      toggle: (v) => setDraft((d) => views.togglePick(ix, d, v)),
+      unpickList: (l) => setDraft((d) => views.unpickList(ix, d, l)),
+      setBucket: (l, b) => setDraft((d) => views.setBucket(d, l, b)),
       clear: () => setDraft(EMPTY),
       fits: (v) => fit(ix, selected, v),
       brokenPairs: breaks(ix, selected),

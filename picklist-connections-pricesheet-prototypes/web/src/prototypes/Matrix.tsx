@@ -4,6 +4,7 @@
 import { useMemo, useState } from 'react';
 import { useNames, useStore } from '../store.tsx';
 import { Chain } from '../components/Chain.tsx';
+import { listPairCounts, outDegreeInto, valuesOfList } from '../../../shared/views.ts';
 import './matrix.css';
 
 export function Matrix() {
@@ -13,19 +14,11 @@ export function Matrix() {
   const [pair, setPair] = useState<[number, number]>([lists[0].id, lists[1].id]);
   const [hover, setHover] = useState<[number, number] | null>(null);
 
-  const listOf = (v: number) => ix.value.get(v)!.attributeDefinitionId;
-  const counts = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const c of ix.graph.connections) {
-      const k = `${listOf(c.fromValueId)}:${listOf(c.toValueId)}`;
-      m.set(k, (m.get(k) ?? 0) + 1);
-    }
-    return m;
-  }, [ix]);
+  const counts = useMemo(() => listPairCounts(ix), [ix]);
   const max = Math.max(...counts.values());
 
-  const rows = ix.graph.values.filter((v) => v.attributeDefinitionId === pair[0]);
-  const cols = ix.graph.values.filter((v) => v.attributeDefinitionId === pair[1]);
+  const rows = valuesOfList(ix, pair[0]);
+  const cols = valuesOfList(ix, pair[1]);
   const fitsCls = (v: number) => (selected.length && !fits(v).ok ? 'blocked' : '');
 
   return (
@@ -84,7 +77,7 @@ export function Matrix() {
               {rows.map((r) => (
                 <tr key={r.id}>
                   <th className={`${draft.picks[pair[0]] === r.id ? 'sel' : ''} ${fitsCls(r.id)} ${hover?.[0] === r.id ? 'hl' : ''}`}
-                    onClick={() => toggle(r.id)}>{r.label} <span className="muted">{[...ix.out.get(r.id)!].filter((x) => listOf(x) === pair[1]).length}</span></th>
+                    onClick={() => toggle(r.id)}>{r.label} <span className="muted">{outDegreeInto(ix, r.id, pair[1])}</span></th>
                   {cols.map((c) => {
                     const on = ix.out.get(r.id)!.has(c.id);
                     const both = draft.picks[pair[0]] === r.id && draft.picks[pair[1]] === c.id;

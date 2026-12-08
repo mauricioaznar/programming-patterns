@@ -8,7 +8,9 @@
     "dev:web": "vite",
     "reseed": "tsx server/reseed.ts",
     "build": "vite build",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test shared/logic.test.ts",
+    "handoff": "tsx scripts/build-handoff.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.2",
