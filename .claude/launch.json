@@ -6,6 +6,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev", "--prefix", "express-cookie-session-sliding-absolute-expiry"],
       "port": 3000
+    },
+    {
+      "name": "picklist-prototypes",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--prefix", "picklist-connections-pricesheet-prototypes"],
+      "port": 5180
     }
   ]
 }
