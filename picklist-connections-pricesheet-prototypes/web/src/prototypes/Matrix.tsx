@@ -34,12 +34,12 @@ export function Matrix() {
         <h3>Connections between lists</h3>
         <table className="mx-heat">
           <thead>
-            <tr><th />{lists.map((l) => <th key={l.id} className="rot"><span>{l.name}</span></th>)}</tr>
+            <tr><th />{lists.map((l) => <th key={l.id} className="rot"><span>{ix.parents.get(l.id)!.length ? '↳ ' : ''}{l.name}</span></th>)}</tr>
           </thead>
           <tbody>
             {lists.map((r) => (
               <tr key={r.id}>
-                <th>{r.name}</th>
+                <th title={ix.parents.get(r.id)!.length ? `sublist of ${ix.parents.get(r.id)!.map(list).join(', ')}` : ''}>{ix.parents.get(r.id)!.length ? '↳ ' : ''}{r.name}</th>
                 {lists.map((c) => {
                   const n = counts.get(`${r.id}:${c.id}`) ?? 0;
                   const forward = r.sortOrder < c.sortOrder;
@@ -57,6 +57,12 @@ export function Matrix() {
           </tbody>
         </table>
         <p className="muted small">Rows connect to columns. Click a cell to open it. Cells far from the diagonal are list-skipping connections.</p>
+        <h4 style={{ margin: '10px 0 4px' }}>List dependencies <span className="muted small">(↳ sublist appears once its parent has a pick)</span></h4>
+        <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+          {ix.graph.listLinks.map((k) => (
+            <li key={`${k.parentId}:${k.childId}`}>{list(k.parentId)} → {list(k.childId)}</li>
+          ))}
+        </ul>
         <div className="mx-chain"><Chain /></div>
       </section>
 

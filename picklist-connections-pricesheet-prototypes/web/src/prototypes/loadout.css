@@ -70,3 +70,8 @@
 .rpg-save input, .rpg-save select { background: #120f18; border-color: var(--r-line); color: var(--r-ink); }
 .rpg-save button.primary { background: linear-gradient(#e8b64c, #b07d1c); color: #2a1d00; border: none; font-weight: bold; }
 .rpg .hint { font-size: 12px; color: var(--r-muted); }
+
+/* sublist slots */
+.rpg-slot.sealed { opacity: 0.5; border-style: dashed !important; }
+.rpg-slot.sealed .slot-item { font-size: 11.5px; }
+.rpg-sealed { margin-bottom: 10px; padding: 8px 10px; border: 1px dashed var(--r-muted); border-radius: 8px; color: var(--r-muted); }

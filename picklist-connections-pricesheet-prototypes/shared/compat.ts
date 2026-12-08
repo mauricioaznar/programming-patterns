@@ -7,6 +7,9 @@
 //   - Sort the picked values by list order. Every neighbouring pair must be joined by
 //     a direct connection. That chain is the valid combination.
 //   - Buckets (price / non_price) don't change the rule: both must respect it.
+//   - Sublists: a list with parent lists only appears once a value is picked in any of
+//     its parents. Unpicking the parent hides the sublist and drops its pick (and so on
+//     down nested sublists). Parents always sort before their sublists.
 import type { Graph, PicklistValue } from './types.ts';
 
 export interface GraphIndex {
@@ -15,6 +18,8 @@ export interface GraphIndex {
   listOrder: Map<number, number>; // attributeDefinitionId -> sortOrder
   out: Map<number, Set<number>>; // valueId -> values it connects to
   inc: Map<number, Set<number>>; // valueId -> values that connect to it
+  parents: Map<number, number[]>; // listId -> lists that unlock it (empty = always shown)
+  children: Map<number, number[]>; // listId -> sublists it unlocks
 }
 
 export function indexGraph(graph: Graph): GraphIndex {
@@ -30,7 +35,38 @@ export function indexGraph(graph: Graph): GraphIndex {
     out.get(c.fromValueId)?.add(c.toValueId);
     inc.get(c.toValueId)?.add(c.fromValueId);
   }
-  return { graph, value, listOrder, out, inc };
+  const parents = new Map(graph.lists.map((l) => [l.id, [] as number[]]));
+  const children = new Map(graph.lists.map((l) => [l.id, [] as number[]]));
+  for (const { parentId, childId } of graph.listLinks) {
+    parents.get(childId)?.push(parentId);
+    children.get(parentId)?.push(childId);
+  }
+  return { graph, value, listOrder, out, inc, parents, children };
+}
+
+type Picks = Record<number, number>; // listId -> valueId
+
+/** Lists shown for these picks: no parents, or at least one parent list has a pick. */
+export function visibleLists(ix: GraphIndex, picks: Picks): Set<number> {
+  const shown = new Set<number>();
+  for (const l of ix.graph.lists) { // sort order, so parents are decided first
+    const ps = ix.parents.get(l.id)!;
+    if (!ps.length || ps.some((p) => shown.has(p) && picks[p] !== undefined)) shown.add(l.id);
+  }
+  return shown;
+}
+
+/** Drop picks that sit in lists no longer shown (cascades through nested sublists). */
+export function prune(ix: GraphIndex, picks: Picks): Picks {
+  const shown = visibleLists(ix, picks);
+  return Object.fromEntries(Object.entries(picks).filter(([l]) => shown.has(Number(l))));
+}
+
+/** Picked values whose sublist is locked (no parent list picked). Empty = fine. */
+export function orphans(ix: GraphIndex, selected: number[]): number[] {
+  const picks: Picks = Object.fromEntries(selected.map((v) => [ix.value.get(v)!.attributeDefinitionId, v]));
+  const shown = visibleLists(ix, picks);
+  return selected.filter((v) => !shown.has(ix.value.get(v)!.attributeDefinitionId));
 }
 
 const orderOf = (ix: GraphIndex, valueId: number) =>

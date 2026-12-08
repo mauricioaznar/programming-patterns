@@ -27,10 +27,17 @@ export interface Connection {
   toValueId: number;
 }
 
+/** List-level dependency: `childId` (a sublist) appears once any value of `parentId` is picked. */
+export interface ListLink {
+  parentId: number;
+  childId: number;
+}
+
 export interface Graph {
   lists: AttributeDefinition[];
   values: PicklistValue[];
   connections: Connection[];
+  listLinks: ListLink[];
 }
 
 export interface SheetSelection {

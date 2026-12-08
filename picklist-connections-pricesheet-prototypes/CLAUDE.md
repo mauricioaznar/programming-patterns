@@ -28,10 +28,19 @@ start over. The top bar has **Export JSON** (all tables) and **Reseed**.
 - `pricesheets` holds name, price, currency, valid_from and valid_to.
 - `pricesheet_selections` holds at most one value per list per sheet, plus a
   bucket (`price` or `non_price`).
+- `attribute_definition_connections` holds list → list links. The child list (a
+  **sublist**) only appears once any value of a parent list is picked. With
+  several parents, any one of them is enough. Sublists can nest.
+- `app_meta` holds `seed_version`. When `SEED_VERSION` in `server/seedData.ts`
+  changes, the server wipes the database and reseeds it on startup.
 
-The seed has 9 lists (packaging goods and services), 92 values, ~410
-connections and 28 sample sheets. It uses a seeded PRNG, so every reseed
-produces the same data.
+The seed has 9 main lists plus 4 sublists (Finish → Foil Colour, Prepress →
+Proof Rounds, Fulfillment → Pallet Configuration → Pallet Label Format), 111
+values, ~740 connections and 28 sample sheets, about half of which use
+sublists. It uses a seeded PRNG, so every reseed produces the same data. Each
+sublist is placed right after its parent in sort order. Connection odds are
+measured along the main lists only, so a sublist counts as sitting next to its
+parent.
 
 ## The compatibility rule (`shared/compat.ts`, the only place it lives)
 
@@ -42,10 +51,23 @@ against only its two would-be neighbours. Picking a value from a list that
 already has a pick replaces the old one. The API runs the same `breaks()` check
 on save and answers 422 when the chain is broken.
 
+Sublists: `visibleLists()` returns the lists currently shown. `prune()` runs on
+every pick change, so unpicking a parent also drops the picks in its sublists,
+all the way down. The API rejects with 422 any pick in a sublist whose parent
+list has no pick (`orphans()`). Sublist values still follow the connection rule.
+
+How each screen shows sublists: Explorer adds the column once its parent has a
+pick. Loadout shows indented slots marked "sealed" until then. Wizard adds the
+step right after its parent. Matrix always shows every list, marked ↳, plus the
+list of dependencies.
+
 ### Open questions (assumptions to confirm with Mau)
 - Does "connected" mean a **direct edge** between neighbouring picks (current
   rule), or only **reachable** through values in lists you didn't pick?
 - Do edges have a direction (earlier → later list), or are they undirected?
+- Sublists: does any parent unlock the child (current rule), or must all of them?
+  Is a sublist placed right after its parent in the chain, or does it have its own
+  position?
 
 ## Prototypes (all share one draft selection, kept in localStorage)
 

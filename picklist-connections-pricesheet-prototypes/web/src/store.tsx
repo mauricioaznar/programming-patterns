@@ -2,7 +2,7 @@
 // The draft is shared, so you can build a selection in one prototype and look at it in another.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api } from './api.ts';
-import { breaks, fit, indexGraph, type GraphIndex } from '../../shared/compat.ts';
+import { breaks, fit, indexGraph, prune, visibleLists, type GraphIndex } from '../../shared/compat.ts';
 import type { Bucket } from '../../shared/types.ts';
 
 export interface Draft {
@@ -21,6 +21,7 @@ interface Store {
   clear: () => void;
   fits: (valueId: number) => ReturnType<typeof fit>;
   brokenPairs: [number, number][];
+  visible: Set<number>; // list ids shown right now (sublists appear once a parent list has a pick)
   reload: (resetDraft?: boolean) => Promise<void>;
 }
 
@@ -51,10 +52,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const reload = useCallback(async (resetDraft = false) => {
     try {
       const graph = await api.graph();
-      setIx(indexGraph(graph));
+      const next = indexGraph(graph);
+      setIx(next);
       // Drop picks that point at values the (re)seeded graph doesn't have.
       const known = new Set(graph.values.map((v) => v.id));
-      setDraft((d) => resetDraft || Object.values(d.picks).some((v) => !known.has(v)) ? EMPTY : d);
+      setDraft((d) => resetDraft || Object.values(d.picks).some((v) => !known.has(v))
+        ? EMPTY : { ...d, picks: prune(next, d.picks) });
     } catch (e) {
       setError(String(e));
     }
@@ -67,25 +70,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!ix) return null;
     const listOf = (v: number) => ix.value.get(v)!.attributeDefinitionId;
     return {
-      ix, draft, selected, setDraft, reload,
+      ix, draft, selected, reload,
+      setDraft: (d) => setDraft({ ...d, picks: prune(ix, d.picks) }),
       toggle: (v) =>
         setDraft((d) => {
           const l = listOf(v);
           const picks = { ...d.picks };
           if (picks[l] === v) delete picks[l];
           else picks[l] = v;
-          return { picks, buckets: { ...d.buckets, [l]: d.buckets[l] ?? 'price' } };
+          return { picks: prune(ix, picks), buckets: { ...d.buckets, [l]: d.buckets[l] ?? 'price' } };
         }),
       unpickList: (l) =>
         setDraft((d) => {
           const picks = { ...d.picks };
           delete picks[l];
-          return { ...d, picks };
+          return { ...d, picks: prune(ix, picks) };
         }),
       setBucket: (l, b) => setDraft((d) => ({ ...d, buckets: { ...d.buckets, [l]: b } })),
       clear: () => setDraft(EMPTY),
       fits: (v) => fit(ix, selected, v),
       brokenPairs: breaks(ix, selected),
+      visible: visibleLists(ix, draft.picks),
     };
   }, [ix, draft, selected, reload]);
 

@@ -46,3 +46,15 @@ CREATE TABLE IF NOT EXISTS pricesheet_selections (
   bucket                  TEXT NOT NULL CHECK (bucket IN ('price', 'non_price')),
   PRIMARY KEY (pricesheet_id, attribute_definition_id)
 );
+
+-- List-level dependency: the child list (sublist) only appears once any value of
+-- the parent list is picked. A list with several parents appears when any is picked.
+CREATE TABLE IF NOT EXISTS attribute_definition_connections (
+  parent_attribute_definition_id INT NOT NULL REFERENCES attribute_definitions(id) ON DELETE CASCADE,
+  child_attribute_definition_id  INT NOT NULL REFERENCES attribute_definitions(id) ON DELETE CASCADE,
+  PRIMARY KEY (parent_attribute_definition_id, child_attribute_definition_id),
+  CHECK (parent_attribute_definition_id <> child_attribute_definition_id)
+);
+
+-- Seed version: when the seed's shape changes, the db is wiped and reseeded.
+CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);

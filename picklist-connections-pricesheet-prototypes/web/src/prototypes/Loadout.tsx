@@ -7,12 +7,17 @@ import { SavePanel } from '../components/SavePanel.tsx';
 import { Chain } from '../components/Chain.tsx';
 import './loadout.css';
 
-// Flavour per list, by chain position.
-const SLOTS = [
-  { title: 'Vessel', glyph: '⚱️' }, { title: 'Hide & Ore', glyph: '🪨' }, { title: 'Stature', glyph: '📏' },
-  { title: 'Rune Casting', glyph: '🖋️' }, { title: 'Enchantment', glyph: '✨' }, { title: 'Trinket', glyph: '💍' },
-  { title: 'Scroll', glyph: '📜' }, { title: 'Caravan', glyph: '🐫' }, { title: 'Mount', glyph: '🐎' },
-];
+// Flavour per list name; unknown lists fall back to the plain name.
+const SLOTS: Record<string, { title: string; glyph: string }> = {
+  'Product Line': { title: 'Vessel', glyph: '⚱️' }, Material: { title: 'Hide & Ore', glyph: '🪨' },
+  'Size Class': { title: 'Stature', glyph: '📏' }, 'Print Method': { title: 'Rune Casting', glyph: '🖋️' },
+  Finish: { title: 'Enchantment', glyph: '✨' }, 'Foil Colour': { title: 'Aura', glyph: '🎨' },
+  'Insert & Accessory': { title: 'Trinket', glyph: '💍' }, Prepress: { title: 'Scroll', glyph: '📜' },
+  'Proof Rounds': { title: 'Ritual', glyph: '🔁' }, Fulfillment: { title: 'Caravan', glyph: '🐫' },
+  'Pallet Configuration': { title: 'Saddlebags', glyph: '🧱' }, 'Pallet Label Format': { title: 'Sigil', glyph: '🏷️' },
+  Delivery: { title: 'Mount', glyph: '🐎' },
+};
+const slotOf = (name: string) => SLOTS[name] ?? { title: name, glyph: '◆' };
 const RARITY = ['common', 'uncommon', 'rare', 'epic', 'legendary'] as const;
 
 const RPG_TEXT = {
@@ -21,8 +26,8 @@ const RPG_TEXT = {
 };
 
 export function Loadout() {
-  const { ix, draft, toggle, fits, selected } = useStore();
-  const { label, listOfValue } = useNames();
+  const { ix, draft, toggle, fits, selected, visible } = useStore();
+  const { label, listOfValue, list } = useNames();
   const [slot, setSlot] = useState(ix.graph.lists[0].id);
   const [inspect, setInspect] = useState<number | null>(null);
 
@@ -43,26 +48,37 @@ export function Loadout() {
   const valuesOf = (listId: number) => ix.graph.values.filter((v) => v.attributeDefinitionId === listId);
   const openCount = (listId: number) => valuesOf(listId).filter((v) => fits(v.id).ok).length;
   const level = selected.length;
-  const slotIndex = ix.graph.lists.findIndex((l) => l.id === slot);
+  const cur = ix.graph.lists.find((l) => l.id === slot)!;
+  const curSlot = slotOf(cur.name);
+  const sealed = !visible.has(slot); // a sublist whose parent slot is empty
+  const unlockers = (listId: number) => ix.parents.get(listId)!.map(list).join(' or ');
+  const depth = (listId: number): number => {
+    const ps = ix.parents.get(listId)!;
+    return ps.length ? 1 + depth(ps[0]) : 0;
+  };
   const shown = inspect ?? draft.picks[slot] ?? null;
 
   return (
     <div className="rpg">
       <section className="rpg-doll">
         <h2>Character</h2>
-        <div className="rpg-level">Lv {level} <div className="xp"><div style={{ width: `${(level / ix.graph.lists.length) * 100}%` }} /></div></div>
-        {ix.graph.lists.map((l, i) => {
+        <div className="rpg-level">Lv {level} <div className="xp"><div style={{ width: `${(level / visible.size) * 100}%` }} /></div></div>
+        {ix.graph.lists.map((l) => {
           const eq = draft.picks[l.id];
           const n = openCount(l.id);
+          const locked = !visible.has(l.id);
+          const sl = slotOf(l.name);
+          const indent = depth(l.id) * 16;
           return (
-            <button key={l.id} className={`rpg-slot ${slot === l.id ? 'active' : ''} ${eq ? 'filled ' + rarity.get(eq) : ''}`}
+            <button key={l.id} style={{ marginLeft: indent, width: `calc(100% - ${indent}px)` }}
+              className={`rpg-slot ${slot === l.id ? 'active' : ''} ${eq ? 'filled ' + rarity.get(eq) : ''} ${locked ? 'sealed' : ''}`}
               onClick={() => { setSlot(l.id); setInspect(null); }}>
-              <span className="glyph">{SLOTS[i]?.glyph ?? '◆'}</span>
+              <span className="glyph">{locked ? '🔒' : sl.glyph}</span>
               <span className="slot-text">
-                <span className="slot-title">{SLOTS[i]?.title ?? l.name} <em>{l.name}</em></span>
-                <span className="slot-item">{eq ? label(eq) : 'empty'}</span>
+                <span className="slot-title">{sl.title} <em>{l.name}</em></span>
+                <span className="slot-item">{eq ? label(eq) : locked ? `sealed — equip ${unlockers(l.id)}` : 'empty'}</span>
               </span>
-              {!eq && <span className={`slot-open ${n === 0 ? 'none' : ''}`} title="items you can still equip here">{n}</span>}
+              {!eq && !locked && <span className={`slot-open ${n === 0 ? 'none' : ''}`} title="items you can still equip here">{n}</span>}
               {eq && draft.buckets[l.id] === 'non_price' && <span className="slot-trait" title="trait">🎭</span>}
             </button>
           );
@@ -70,17 +86,19 @@ export function Loadout() {
       </section>
 
       <section className="rpg-inv">
-        <h2>{SLOTS[slotIndex]?.glyph} {SLOTS[slotIndex]?.title} <small>{ix.graph.lists[slotIndex].name} · {ix.graph.lists[slotIndex].kind}</small></h2>
+        <h2>{curSlot.glyph} {curSlot.title} <small>{cur.name} · {cur.kind}</small></h2>
+        {sealed && <div className="rpg-sealed">🔒 This slot is sealed. Equip any item in <strong>{unlockers(slot)}</strong> to unlock it.</div>}
         <div className="rpg-grid">
           {valuesOf(slot).map((v) => {
             const f = fits(v.id);
             const equipped = draft.picks[slot] === v.id;
+            const usable = !sealed && (f.ok || equipped);
             return (
               <button key={v.id}
-                className={`rpg-item ${rarity.get(v.id)} ${equipped ? 'equipped' : ''} ${f.ok ? '' : 'locked'}`}
-                onClick={() => f.ok || equipped ? toggle(v.id) : setInspect(v.id)}
+                className={`rpg-item ${rarity.get(v.id)} ${equipped ? 'equipped' : ''} ${usable ? '' : 'locked'}`}
+                onClick={() => usable ? toggle(v.id) : setInspect(v.id)}
                 onMouseEnter={() => setInspect(v.id)} onMouseLeave={() => setInspect(null)}>
-                <span className="glyph">{f.ok || equipped ? SLOTS[slotIndex]?.glyph : '🔒'}</span>
+                <span className="glyph">{usable ? curSlot.glyph : '🔒'}</span>
                 <span className="name">{v.label}</span>
                 <span className="rar">{rarity.get(v.id)}</span>
               </button>

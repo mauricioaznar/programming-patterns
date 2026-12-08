@@ -23,3 +23,5 @@
 .wiz-opts.blocked .wiz-opt { opacity: 0.6; }
 button.link { border: none; background: none; color: var(--accent); padding: 0; }
 .wiz-nav { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+.wiz-steps li.sub { margin-left: 18px; }
+.wiz-sub { font-size: 11px; color: var(--accent); }

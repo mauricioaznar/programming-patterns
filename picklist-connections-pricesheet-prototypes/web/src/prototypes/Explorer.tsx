@@ -10,8 +10,8 @@ import { FocusDetail } from './ExplorerDetail.tsx';
 import './explorer.css';
 
 export function Explorer() {
-  const { ix, draft, toggle, fits, selected } = useStore();
-  const { label } = useNames();
+  const { ix, draft, toggle, fits, selected, visible } = useStore();
+  const { label, list } = useNames();
   const [hover, setHover] = useState<number | null>(null);
   const [pinned, setPinned] = useState<number | null>(null);
   const [deep, setDeep] = useState(false); // show whole reachable path, not just direct links
@@ -43,15 +43,21 @@ export function Explorer() {
         </div>
         <div className="ex-chain"><Chain empty="Click values to pick them (one per list)." /></div>
         <div className="ex-cols" onMouseLeave={() => setHover(null)}>
-          {ix.graph.lists.map((l) => {
+          {ix.graph.lists.filter((l) => visible.has(l.id)).map((l) => {
             const vals = ix.graph.values.filter((v) => v.attributeDefinitionId === l.id);
             const picked = draft.picks[l.id];
             return (
-              <section key={l.id} className="ex-col">
+              <section key={l.id} className={`ex-col ${ix.parents.get(l.id)!.length ? 'sub' : ''}`}>
                 <header>
                   <strong>{l.name}</strong>
                   <span className={`kind ${l.kind}`}>{l.kind}</span>
+                  {ix.parents.get(l.id)!.length > 0 && (
+                    <div className="sub-of small">↳ unlocked by {ix.parents.get(l.id)!.map(list).join(' / ')}</div>
+                  )}
                   <div className="muted small">{picked ? label(picked) : '—'}</div>
+                  {ix.children.get(l.id)!.some((c) => !visible.has(c)) && (
+                    <div className="unlocks small" title="pick any value here to show these lists">🔒 pick to unlock {ix.children.get(l.id)!.filter((c) => !visible.has(c)).map(list).join(', ')}</div>
+                  )}
                 </header>
                 {vals.map((v) => {
                   const f = selected.length ? fits(v.id) : null;

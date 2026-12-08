@@ -1,7 +1,7 @@
 import express from 'express';
 import type { PGlite } from '@electric-sql/pglite';
 import { openDb } from './db.ts';
-import { breaks, indexGraph } from '../shared/compat.ts';
+import { breaks, indexGraph, orphans } from '../shared/compat.ts';
 import type { Graph, NewPricesheet, Pricesheet } from '../shared/types.ts';
 
 const PORT = 5181;
@@ -20,7 +20,10 @@ async function loadGraph(): Promise<Graph> {
   const connections = await db.query<Graph['connections'][number]>(
     `SELECT id, from_value_id AS "fromValueId", to_value_id AS "toValueId"
      FROM picklist_value_connections ORDER BY id`);
-  return { lists: lists.rows, values: values.rows, connections: connections.rows };
+  const listLinks = await db.query<Graph['listLinks'][number]>(
+    `SELECT parent_attribute_definition_id AS "parentId", child_attribute_definition_id AS "childId"
+     FROM attribute_definition_connections`);
+  return { lists: lists.rows, values: values.rows, connections: connections.rows, listLinks: listLinks.rows };
 }
 
 async function loadSheets(): Promise<Pricesheet[]> {
@@ -59,6 +62,8 @@ app.post('/api/pricesheets', async (req, res) => {
   if (ids.some((id) => !ix.value.has(id))) return res.status(400).json({ error: 'unknown picklist value' });
   const lists = ids.map((id) => ix.value.get(id)!.attributeDefinitionId);
   if (new Set(lists).size !== lists.length) return res.status(400).json({ error: 'one value per list' });
+  const locked = orphans(ix, ids);
+  if (locked.length) return res.status(422).json({ error: 'value picked in a sublist whose parent list has no pick', orphans: locked });
   const bad = breaks(ix, ids);
   if (bad.length) return res.status(422).json({ error: 'selection is not a connected chain', breaks: bad });
 

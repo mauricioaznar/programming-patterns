@@ -1,7 +1,13 @@
-// Made-up goods & services. Nine lists, in chain order (sortOrder = index).
+// Made-up goods & services, in chain order (sortOrder = index). Nine main lists plus
+// sublists (`parent` set), each placed right after its parent so parents always come first.
 import type { ListKind } from '../shared/types.ts';
 
-export const LISTS: { name: string; kind: ListKind; values: string[] }[] = [
+export interface SeedList { name: string; kind: ListKind; parent?: string; values: string[] }
+
+/** Bump when the seed shape changes: a db with another version is wiped and reseeded. */
+export const SEED_VERSION = '2-sublists';
+
+export const LISTS: SeedList[] = [
   {
     name: 'Product Line',
     kind: 'good',
@@ -35,6 +41,12 @@ export const LISTS: { name: string; kind: ListKind; values: string[] }[] = [
       'Hot Foil Stamp', 'Blind Emboss', 'Spot UV', 'Metallic Ink', 'Anti-scuff Varnish'],
   },
   {
+    name: 'Foil Colour',
+    kind: 'good',
+    parent: 'Finish',
+    values: ['Gold', 'Silver', 'Copper', 'Rose Gold', 'Holographic', 'Black Gloss', 'Pigment White'],
+  },
+  {
     name: 'Insert & Accessory',
     kind: 'good',
     values: ['None', 'Corrugated Divider', 'Foam Insert', 'Molded Pulp Tray', 'Ribbon Pull',
@@ -47,10 +59,28 @@ export const LISTS: { name: string; kind: ListKind; values: string[] }[] = [
       'PDF Proof', 'Hard Proof', 'Press Check', 'Colour Match', 'Plate Making', 'Prototype Sample'],
   },
   {
+    name: 'Proof Rounds',
+    kind: 'service',
+    parent: 'Prepress',
+    values: ['1 round', '2 rounds', '3 rounds', 'Unlimited (retainer)'],
+  },
+  {
     name: 'Fulfillment',
     kind: 'service',
     values: ['Bulk on Pallet', 'Kitting & Assembly', 'Pick & Pack', 'Drop Ship', 'Warehousing 30 d',
       'Warehousing 90 d', 'Vendor-managed Inventory', 'Returns Handling', 'Shrink-wrap Bundles'],
+  },
+  {
+    name: 'Pallet Configuration',
+    kind: 'service',
+    parent: 'Fulfillment',
+    values: ['48×40 GMA', 'EUR 1200×800', 'Half Pallet', 'Double-stacked', 'Corner-boarded'],
+  },
+  {
+    name: 'Pallet Label Format',
+    kind: 'service',
+    parent: 'Pallet Configuration',
+    values: ['GS1-128 SSCC', 'Customer Template', 'Plain Placard'],
   },
   {
     name: 'Delivery',

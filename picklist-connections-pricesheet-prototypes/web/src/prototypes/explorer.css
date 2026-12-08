@@ -47,3 +47,9 @@
 .fd-group { margin-bottom: 6px; }
 .fd-item { font-size: 12px; padding: 1px 6px; margin: 2px 2px 0 0; }
 .fd-item.sel { background: var(--sel); color: var(--sel-ink); }
+
+/* sublists */
+.ex-col.sub { background: color-mix(in srgb, var(--accent) 6%, transparent); border-radius: var(--radius); padding: 0 4px; }
+.ex-col.sub header { background: transparent; }
+.sub-of { color: var(--accent); }
+.unlocks { color: var(--muted); font-style: italic; }
