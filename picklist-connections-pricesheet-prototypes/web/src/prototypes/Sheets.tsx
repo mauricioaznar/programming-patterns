@@ -35,6 +35,7 @@ export function Sheets() {
         <select value={to} onChange={(e) => setTo(e.target.value)}>
           <option value="explorer">Explorer</option><option value="loadout">Loadout</option>
           <option value="wizard">Wizard</option><option value="matrix">Matrix</option>
+          <option value="graph3d">3D Graph</option>
         </select>
       </p>
       <table className="sheets">

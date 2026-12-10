@@ -1,7 +1,7 @@
 # Picklist connections → pricesheet: portable logic handoff
 
 One self-contained file. It describes the data model, the compatibility rules, and
-the logic behind four UI prototypes, with all the reusable source code inline. It was
+the logic behind five UI prototypes, with all the reusable source code inline. It was
 built against **made-up seed data** in a sandbox. Nothing here comes from a real
 company schema.
 
@@ -56,7 +56,12 @@ invalid:      val 1 → val xys → val muy         (no val xys → val muy conn
    Unpicking a parent **prunes** the picks of its hidden sublists, cascading down
    nested sublists. A sublist sorts right after its parent, so in the chain it sits
    between its parent and the next list.
-6. **Server is the authority.** On save, reject (422) any sublist pick whose parent
+6. **List links are inherited.** A list → list link connects every value of the first
+   list to every value of the second. With `unlocks` the second is also a sublist
+   (rule 5); without it, nothing is hidden. Specific value links add to inherited ones.
+7. **Suggestions come from the last pick only** (`suggestNext`): the values the last
+   pick in the chain connects to. Links from earlier picks are not shown.
+8. **Server is the authority.** On save, reject (422) any sublist pick whose parent
    list has no pick (`orphans`), and any broken chain (`breaks`). The client runs the
    same functions for instant feedback.
 
@@ -91,9 +96,9 @@ Run them with `node --test` (via `tsx`) or port them to Jest or Vitest unchanged
 
 {{include shared/logic.test.ts ts}}
 
-## 8. The four prototypes (UX spec + which functions each uses)
+## 8. The five prototypes (UX spec + which functions each uses)
 
-All four share **one draft** (`{ picks: listId → valueId, buckets: listId → bucket }`),
+All five share **one draft** (`{ picks: listId → valueId, buckets: listId → bucket }`),
 so a selection built in one screen can be inspected in another. Every change goes
 through `togglePick`, `unpickList` or `setBucket`. Every save sends
 `selectionsOf(draft)` plus name, price, currency and dates.
@@ -159,7 +164,20 @@ empty or broken.
   values of the "to" list, with ● where a connection exists, a crosshair on hover,
   and row totals from `outDegreeInto`. Clicking a header picks that value.
   Struck-through headers no longer fit the current picks.
-- Below the map: a list of the list → list dependencies.
+- Below the map: a list of the list → list links.
+
+### 8.5 3D graph — follow the chain
+- Uses `3d-force-graph` (d3-force-3d + three.js), loaded on demand because it is large.
+- **Layout:** one ball per value, **grouped by list**: each visible list is a cluster
+  inside a labelled see-through bubble, and the clusters wind through rows of five in list order.
+  The force simulation packs each cluster once, then positions are **fixed**, so
+  picking never moves the graph. Bubbles with a suggestion in them are brighter.
+- **Links drawn:** the chain (gold, red where broken) and the last pick's onward links
+  from `suggestNext`: green = specific, blue = inherited (`isInherited`). Nothing else.
+- **Clicks:** a suggestion extends the chain, an earlier pick rewinds to it
+  (`truncateTo`), the last pick undoes itself, anything else explains why it isn't
+  linked. The camera flies to the last pick and its suggestions.
+- A side panel lists the same suggestions as buttons, so it works without the 3D view.
 
 ## 9. Open questions (confirm against the real system)
 
@@ -168,6 +186,9 @@ empty or broken.
   rule drops many lists to 0 options after 2–3 picks when skip connections are
   sparse.
 - **Direction.** Are connections directed by list order (current), or undirected?
+- **Specific vs. inherited links.** When two lists are linked and one value also has
+  specific links, they add up (current rule). Should specific links narrow the
+  inherited ones instead?
 - **Sublists.** Does *any* parent unlock a child (current rule) or must *all* of them?
   Does a sublist sit right after its parent in the chain, or does it have its own
   position?
@@ -183,7 +204,7 @@ empty or broken.
 2. Drop `compat.ts`, `views.ts` and `types.ts` into a shared package. Port the tests
    first and keep them green.
 3. **Server:** on create/update of a pricesheet, build the index and reject with
-   `orphans()` then `breaks()`, exactly as in §2 rule 6. Also enforce one value per
+   `orphans()` then `breaks()`, exactly as in §2 rule 8. Also enforce one value per
    list in the database (primary key `(pricesheet_id, attribute_definition_id)`).
 4. **Client:** load the graph once (or per relevant product line), cache it, and
    rebuild the index only when the graph changes. All interaction is then in memory.

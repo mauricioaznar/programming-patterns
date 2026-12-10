@@ -1,0 +1,23 @@
+.g3 { display: grid; grid-template-columns: minmax(0, 1fr) 320px; margin: -16px; height: calc(100vh - 50px); }
+.g3-stage { position: relative; overflow: hidden; background: #0f1218; color: #e6e9ee; min-height: 320px; }
+.g3-canvas { position: absolute; inset: 0; }
+.g3-error { display: grid; place-items: center; padding: 40px; }
+.g3-over { position: absolute; left: 12px; right: 12px; pointer-events: none; }
+.g3-over button { pointer-events: auto; background: #1c2027; border-color: #2d333d; color: #e6e9ee; }
+.g3-top { top: 12px; }
+.g3-top .chip.np { color: #e6e9ee; }
+.g3-note { margin-top: 8px; color: #ffa8a8; }
+.g3-legend { bottom: 12px; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 12px; }
+.g3-legend span { display: flex; align-items: center; gap: 5px; }
+.g3 i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.g3-side { background: var(--panel); border-left: 1px solid var(--line); padding: 12px; overflow: auto; }
+.g3-side h3 { margin: 4px 0 8px; }
+.g3-undo { font-size: 12px; display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.g3-side details { margin-bottom: 8px; }
+.g3-side summary { cursor: pointer; margin-bottom: 4px; }
+.g3-side details button { font-size: 12px; margin: 2px 3px 2px 0; border-color: #2f9e44; }
+.g3-side details button.inherited { border-color: #1c7ed6; }
+@media (max-width: 760px) {
+  .g3 { grid-template-columns: 1fr; height: auto; }
+  .g3-stage { height: 60vh; }
+}

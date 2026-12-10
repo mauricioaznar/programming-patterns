@@ -90,6 +90,12 @@ export const LISTS: SeedList[] = [
   },
 ];
 
+/** Plain list links (no unlocking), by name: [from list, to list]. */
+export const LIST_LINKS: [string, string][] = [
+  ['Size Class', 'Insert & Accessory'],
+  ['Fulfillment', 'Delivery'],
+];
+
 /** Probability that a value connects to a value `gap` lists later. Skips are rarer. */
 export const LINK_ODDS: Record<number, number> = { 1: 0.38, 2: 0.1, 3: 0.04 };
 export const FAR_LINK_ODDS = 0.015;

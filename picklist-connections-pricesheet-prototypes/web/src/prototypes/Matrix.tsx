@@ -50,10 +50,10 @@ export function Matrix() {
           </tbody>
         </table>
         <p className="muted small">Rows connect to columns. Click a cell to open it. Cells far from the diagonal are list-skipping connections.</p>
-        <h4 style={{ margin: '10px 0 4px' }}>List dependencies <span className="muted small">(↳ sublist appears once its parent has a pick)</span></h4>
+        <h4 style={{ margin: '10px 0 4px' }}>List links <span className="muted small">(every value inherits these; “unlocks” = ↳ sublist)</span></h4>
         <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
           {ix.graph.listLinks.map((k) => (
-            <li key={`${k.parentId}:${k.childId}`}>{list(k.parentId)} → {list(k.childId)}</li>
+            <li key={`${k.parentId}:${k.childId}`}>{list(k.parentId)} → {list(k.childId)}{k.unlocks ? ' (unlocks)' : ''}</li>
           ))}
         </ul>
         <div className="mx-chain"><Chain /></div>

@@ -21,7 +21,7 @@ async function loadGraph(): Promise<Graph> {
     `SELECT id, from_value_id AS "fromValueId", to_value_id AS "toValueId"
      FROM picklist_value_connections ORDER BY id`);
   const listLinks = await db.query<Graph['listLinks'][number]>(
-    `SELECT parent_attribute_definition_id AS "parentId", child_attribute_definition_id AS "childId"
+    `SELECT parent_attribute_definition_id AS "parentId", child_attribute_definition_id AS "childId", unlocks
      FROM attribute_definition_connections`);
   return { lists: lists.rows, values: values.rows, connections: connections.rows, listLinks: listLinks.rows };
 }

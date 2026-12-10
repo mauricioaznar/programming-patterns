@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, NavLink, Route, Routes } from 'react-router-dom';
 import { StoreProvider, useStore } from './store.tsx';
@@ -10,11 +10,15 @@ import { Matrix } from './prototypes/Matrix.tsx';
 import { Sheets } from './prototypes/Sheets.tsx';
 import './styles.css';
 
+// Loaded on demand: three.js is much bigger than the rest of the app.
+const Graph3D = lazy(() => import('./prototypes/Graph3D.tsx'));
+
 const PAGES = [
   { path: 'explorer', title: '1 · Explorer', el: <Explorer /> },
   { path: 'loadout', title: '2 · Loadout (RPG)', el: <Loadout /> },
   { path: 'wizard', title: '3 · Wizard', el: <Wizard /> },
   { path: 'matrix', title: '4 · Matrix', el: <Matrix /> },
+  { path: 'graph3d', title: '5 · 3D Graph', el: <Suspense fallback={<p>Loading 3D…</p>}><Graph3D /></Suspense> },
   { path: 'sheets', title: 'Pricesheets', el: <Sheets /> },
 ];
 

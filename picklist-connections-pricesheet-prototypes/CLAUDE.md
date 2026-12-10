@@ -33,6 +33,8 @@ start over. The top bar has **Export JSON** (all tables) and **Reseed**.
 - `attribute_definition_connections` holds list → list links. The child list (a
   **sublist**) only appears once any value of a parent list is picked. With
   several parents, any one of them is enough. Sublists can nest.
+  Values **inherit** the link: every parent value connects to every child value.
+  With `unlocks = false` it is a plain list link: inherited, but nothing is hidden.
 - `app_meta` holds `seed_version`. When `SEED_VERSION` in `server/seedData.ts`
   changes, the server wipes the database and reseeds it on startup.
 
@@ -63,10 +65,16 @@ pick. Loadout shows indented slots marked "sealed" until then. Wizard adds the
 step right after its parent. Matrix always shows every list, marked ↳, plus the
 list of dependencies.
 
+Suggestions (`suggestNext`) depend only on the **last pick** in the chain. Only the
+3D graph uses this; the other screens still check both neighbours with `fit()`.
+
 ### Open questions (assumptions to confirm with Mau)
 - Does "connected" mean a **direct edge** between neighbouring picks (current
   rule), or only **reachable** through values in lists you didn't pick?
 - Do edges have a direction (earlier → later list), or are they undirected?
+- **Specific vs. inherited links.** When two lists are linked and one value also has
+  specific links, they add up (current rule). Should specific links narrow the
+  inherited ones instead?
 - Sublists: does any parent unlock the child (current rule), or must all of them?
   Is a sublist placed right after its parent in the chain, or does it have its own
   position?
@@ -89,6 +97,7 @@ components only render what `views.ts` derives.
 | 2 | `/loadout` | RPG: lists are equipment slots, values are items, incompatible items are locked. Rarity = few connections; buckets = core stats vs. traits | ✅ done |
 | 3 | `/wizard` | One list per step, only fitting values shown, look-ahead ("keeps N later options open"), review step with buckets | ✅ done |
 | 4 | `/matrix` | Heat map of list-to-list edge counts, plus a value × value grid for one pair; for auditing data gaps | ✅ done |
+| 5 | `/graph3d` | 3D force graph (d3-force-3d + three.js): values grouped in one labelled bubble per list; draws your chain plus only the last pick's onward links; click to extend, click back to rewind | ✅ done |
 | – | `/sheets` | Saved pricesheets; open one into any prototype | ✅ done |
 
 ## Failures

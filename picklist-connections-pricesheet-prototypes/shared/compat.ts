@@ -7,6 +7,9 @@
 //   - Sort the picked values by list order. Every neighbouring pair must be joined by
 //     a direct connection. That chain is the valid combination.
 //   - Buckets (price / non_price) don't change the rule: both must respect it.
+//   - Two ways to be connected: a specific item link (a Connection), or inherited from
+//     a list link (list A -> list B connects every A value to every B value). They add
+//     up; a specific link does not narrow an inherited one.
 //   - Sublists: a list with parent lists only appears once a value is picked in any of
 //     its parents. Unpicking the parent hides the sublist and drops its pick (and so on
 //     down nested sublists). Parents always sort before their sublists.
@@ -16,6 +19,7 @@ export interface GraphIndex {
   graph: Graph;
   value: Map<number, PicklistValue>;
   listOrder: Map<number, number>; // attributeDefinitionId -> sortOrder
+  itemLinks: Set<string>; // "from:to" pairs linked specifically (the rest of `out` is inherited)
   out: Map<number, Set<number>>; // valueId -> values it connects to
   inc: Map<number, Set<number>>; // valueId -> values that connect to it
   parents: Map<number, number[]>; // listId -> lists that unlock it (empty = always shown)
@@ -35,13 +39,24 @@ export function indexGraph(graph: Graph): GraphIndex {
     out.get(c.fromValueId)?.add(c.toValueId);
     inc.get(c.toValueId)?.add(c.fromValueId);
   }
+  const itemLinks = new Set(graph.connections.map((c) => `${c.fromValueId}:${c.toValueId}`));
+  const idsIn = (listId: number) =>
+    graph.values.filter((v) => v.attributeDefinitionId === listId).map((v) => v.id);
+  for (const { parentId, childId } of graph.listLinks) {
+    const [froms, tos] = [idsIn(parentId), idsIn(childId)];
+    for (const a of froms) for (const b of tos) {
+      out.get(a)!.add(b);
+      inc.get(b)!.add(a);
+    }
+  }
   const parents = new Map(graph.lists.map((l) => [l.id, [] as number[]]));
   const children = new Map(graph.lists.map((l) => [l.id, [] as number[]]));
-  for (const { parentId, childId } of graph.listLinks) {
+  for (const { parentId, childId, unlocks } of graph.listLinks) {
+    if (!unlocks) continue;
     parents.get(childId)?.push(parentId);
     children.get(parentId)?.push(childId);
   }
-  return { graph, value, listOrder, out, inc, parents, children };
+  return { graph, value, listOrder, itemLinks, out, inc, parents, children };
 }
 
 type Picks = Record<number, number>; // listId -> valueId
@@ -73,6 +88,10 @@ const orderOf = (ix: GraphIndex, valueId: number) =>
   ix.listOrder.get(ix.value.get(valueId)!.attributeDefinitionId)!;
 
 export const linked = (ix: GraphIndex, from: number, to: number) => ix.out.get(from)!.has(to);
+
+/** Connected only through a list link, with no specific item link. */
+export const isInherited = (ix: GraphIndex, from: number, to: number) =>
+  linked(ix, from, to) && !ix.itemLinks.has(`${from}:${to}`);
 
 /** Selected values sorted by list order. */
 export function chain(ix: GraphIndex, selected: number[]): number[] {

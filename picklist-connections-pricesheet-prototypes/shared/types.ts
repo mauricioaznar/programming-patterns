@@ -27,10 +27,15 @@ export interface Connection {
   toValueId: number;
 }
 
-/** List-level dependency: `childId` (a sublist) appears once any value of `parentId` is picked. */
+/**
+ * List -> list link. Values inherit it: every value of `parentId` connects to every
+ * value of `childId`. If `unlocks`, the child is also a sublist: hidden until a
+ * value of the parent is picked.
+ */
 export interface ListLink {
   parentId: number;
   childId: number;
+  unlocks: boolean;
 }
 
 export interface Graph {

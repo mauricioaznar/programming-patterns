@@ -1,7 +1,7 @@
 // Framework-free logic behind the four prototypes: the draft reducer and every derived
 // value a screen shows. Pure functions over a GraphIndex — no React, no DOM, no fetch —
 // so they port as-is to any UI (React, Svelte, Angular) or to a backend.
-import { fit, prune, reach, visibleLists, type GraphIndex } from './compat.ts';
+import { chain, fit, prune, reach, visibleLists, type GraphIndex } from './compat.ts';
 import type { Bucket, Pricesheet, SheetSelection } from './types.ts';
 
 // ─── Draft (the pricesheet being built) ─────────────────────────────────────────
@@ -145,12 +145,14 @@ export function lookAhead(ix: GraphIndex, d: Draft, listId: number, candidate: n
 
 // ─── 4 · Matrix ────────────────────────────────────────────────────────────────
 
-/** Connections per (fromList, toList) pair, keyed "fromListId:toListId". */
+/** Connections (specific + inherited) per (fromList, toList) pair, keyed "fromListId:toListId". */
 export function listPairCounts(ix: GraphIndex): Map<string, number> {
   const m = new Map<string, number>();
-  for (const c of ix.graph.connections) {
-    const k = `${listOf(ix, c.fromValueId)}:${listOf(ix, c.toValueId)}`;
-    m.set(k, (m.get(k) ?? 0) + 1);
+  for (const [from, tos] of ix.out) {
+    for (const to of tos) {
+      const k = `${listOf(ix, from)}:${listOf(ix, to)}`;
+      m.set(k, (m.get(k) ?? 0) + 1);
+    }
   }
   return m;
 }
@@ -158,3 +160,25 @@ export function listPairCounts(ix: GraphIndex): Map<string, number> {
 /** How many values of `toListId` a value connects to (row totals in the grid). */
 export const outDegreeInto = (ix: GraphIndex, valueId: number, toListId: number) =>
   [...ix.out.get(valueId)!].filter((x) => listOf(ix, x) === toListId).length;
+
+// ─── 5 · 3D graph ──────────────────────────────────────────────────────────────
+
+/** The last value of the chain (the pick furthest along the list order). */
+export const lastPick = (ix: GraphIndex, picks: Draft['picks']): number | undefined =>
+  chain(ix, Object.values(picks)).at(-1);
+
+/** What can be picked next. Depends ONLY on the last pick: the values it connects to
+ *  in lists that are shown. Earlier picks don't matter. Nothing picked: any shown value. */
+export function suggestNext(ix: GraphIndex, picks: Draft['picks']): number[] {
+  const shown = visibleLists(ix, picks);
+  const last = lastPick(ix, picks);
+  const ids = last === undefined ? ix.graph.values.map((v) => v.id) : [...ix.out.get(last)!];
+  return ids.filter((id) => shown.has(listOf(ix, id)) && picks[listOf(ix, id)] === undefined);
+}
+
+/** Go back along the chain: drop every pick after `valueId`, making it the last one. */
+export function truncateTo(ix: GraphIndex, d: Draft, valueId: number): Draft {
+  const order = ix.listOrder.get(listOf(ix, valueId))!;
+  const kept = Object.entries(d.picks).filter(([l]) => ix.listOrder.get(Number(l))! <= order);
+  return { ...d, picks: prune(ix, Object.fromEntries(kept)) };
+}

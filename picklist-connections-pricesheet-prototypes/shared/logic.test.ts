@@ -2,8 +2,8 @@
 // Port these cases alongside the code — they pin down the rules.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { breaks, fit, indexGraph, orphans, prune, visibleLists } from './compat.ts';
-import { EMPTY_DRAFT, lookAhead, nextStep, togglePick } from './views.ts';
+import { breaks, fit, indexGraph, isInherited, linked, orphans, prune, visibleLists } from './compat.ts';
+import { EMPTY_DRAFT, lookAhead, nextStep, suggestNext, togglePick, truncateTo } from './views.ts';
 import type { Graph } from './types.ts';
 
 // Lists A(1) → B(2) → C(3); D(4) is a sublist of A. Values:
@@ -29,7 +29,7 @@ const graph: Graph = {
     { id: 3, fromValueId: 1, toValueId: 5 },
     { id: 4, fromValueId: 5, toValueId: 2 },
   ],
-  listLinks: [{ parentId: 1, childId: 4 }],
+  listLinks: [{ parentId: 1, childId: 4, unlocks: true }],
 };
 const ix = indexGraph(graph);
 
@@ -80,4 +80,36 @@ test('wizard: next step skips hidden sublists; look-ahead counts unlocked ones',
   assert.equal(nextStep(ix, { 1: 1 }, 0), 4); // A picked: D comes next
   // picking val 1 keeps open: D(5) + B(2); C needs a B pick first (neighbour rule)
   assert.equal(lookAhead(ix, EMPTY_DRAFT, 1, 1), 2);
+});
+
+test('values inherit list links; specific links stay distinguishable', () => {
+  const g = indexGraph({ ...graph, listLinks: [...graph.listLinks, { parentId: 2, childId: 3, unlocks: false }] });
+  assert.equal(linked(g, 2, 4), true); // val xys -> val muy, through B -> C
+  assert.equal(isInherited(g, 2, 4), true);
+  assert.equal(isInherited(g, 2, 3), false); // also linked specifically
+  assert.equal(linked(ix, 2, 4), false); // not without the list link
+});
+
+test('a plain list link does not hide the child list', () => {
+  const g = indexGraph({ ...graph, listLinks: [{ parentId: 1, childId: 4, unlocks: false }] });
+  assert.equal(visibleLists(g, {}).has(4), true);
+});
+
+test('suggestions depend only on the last pick', () => {
+  assert.deepEqual(suggestNext(ix, { 1: 1 }).sort(), [2, 5]);
+  assert.deepEqual(suggestNext(ix, { 1: 1, 2: 2 }), [3]);
+  assert.deepEqual(suggestNext(ix, { 2: 2 }), [3]); // same last pick, same suggestions
+});
+
+test('suggestions leave out locked sublists', () => {
+  const z: Graph['lists'][number] = { id: 6, name: 'Z', kind: 'good', dataType: 'dropdown', sortOrder: -1 };
+  const g = indexGraph({ ...graph, lists: [z, ...graph.lists],
+    values: [...graph.values, { id: 9, attributeDefinitionId: 6, code: 'Z', label: 'z', sortOrder: 0, active: true }],
+    connections: [...graph.connections, { id: 9, fromValueId: 9, toValueId: 5 }, { id: 10, fromValueId: 9, toValueId: 1 }] });
+  assert.deepEqual(suggestNext(g, { 6: 9 }), [1]); // 5 is in D, locked until A has a pick
+});
+
+test('going back drops every later pick', () => {
+  const d = { picks: { 1: 1, 4: 5, 2: 2, 3: 3 }, buckets: {} };
+  assert.deepEqual(truncateTo(ix, d, 5).picks, { 1: 1, 4: 5 });
 });
